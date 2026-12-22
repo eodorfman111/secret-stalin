@@ -36,14 +36,16 @@ function clearSession() {
   
   const url = new URL(window.location.href);
   url.search = "";
-  window.history.replaceState({}, "", url.pathname);
+  if (!roomBase) window.history.replaceState({}, "", url.pathname);
 }
+
+const roomBase = typeof window !== "undefined" && window.location.protocol === "file:" ? "https://larhrbljanxfqpmbfncd.supabase.co/functions/v1/table" : "";
 
 async function api<T>(path: string, init?: RequestInit & { token?: string }): Promise<T> {
   const headers = new Headers(init?.headers);
   headers.set("content-type", "application/json");
   if (init?.token) headers.set("x-player-token", init.token);
-  const response = await fetch(path, { ...init, headers });
+  const response = await fetch(roomBase + path, { ...init, headers });
   const data = (await response.json().catch(() => ({}))) as T & { error?: string };
   if (!response.ok) throw new Error(data.error || "Request failed");
   return data;
@@ -84,7 +86,7 @@ export function GameApp({offline=false}:{offline?:boolean}={}) {
 
   const refresh = useCallback(async (current: Session) => {
     const next = await api<ClientView>(`/api/rooms/${current.code}/state`, { token: current.token });
-    applyView(next);
+    if (sessionRef.current === current) applyView(next);
   }, [applyView]);
 
   useEffect(() => {
@@ -97,7 +99,7 @@ export function GameApp({offline=false}:{offline?:boolean}={}) {
     setSession(existing);
     refresh(existing)
       .catch(() => {
-        clearSession();
+        // Keep the seat available for retry after a network interruption.
         sessionRef.current = null;
         setSession(null);
         setView(null);
@@ -128,7 +130,7 @@ export function GameApp({offline=false}:{offline?:boolean}={}) {
       };
     };
 
-    connect();
+    if (!roomBase) connect();
     poll = window.setInterval(() => {
       const current = sessionRef.current;
       if (!current) return;
@@ -207,7 +209,7 @@ export function GameApp({offline=false}:{offline?:boolean}={}) {
     setView(null);
     setPeek(false);
     if (current) {
-      await fetch(`/api/rooms/${current.code}/leave`, {
+      await fetch(roomBase + `/api/rooms/${current.code}/leave`, {
         method: "POST",
         headers: { "x-player-token": current.token },
       }).catch(() => undefined);
