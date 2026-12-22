@@ -1,0 +1,14 @@
+{
+  "$schema": "https://railway.com/railway.schema.json",
+  "build": {
+    "buildCommand": "npm run test && npx --no-install next build"
+  },
+  "deploy": {
+    "preDeployCommand": [
+      "node -e \"if (!process.env.DATABASE_URL?.trim()) throw Error('DATABASE_URL required')\" && node scripts/migrate.mjs"
+    ],
+    "startCommand": "npm start -- --hostname 0.0.0.0",
+    "healthcheckPath": "/api/health",
+    "healthcheckTimeout": 120
+  }
+}
