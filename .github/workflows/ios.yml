@@ -50,7 +50,7 @@ jobs:
           unset PRIVATE_KEY
           auth=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
           archive="$RUNNER_TEMP/SecretStalin.xcarchive"
-          xcodebuild -project ios/SecretStalin.xcodeproj -scheme SecretStalin -destination 'generic/platform=iOS' -configuration Release -archivePath "$archive" DEVELOPMENT_TEAM="$TEAM" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" "${auth[@]}" archive
+          xcodebuild -project ios/SecretStalin.xcodeproj -scheme SecretStalin -destination 'generic/platform=iOS' -configuration Release -archivePath "$archive" DEVELOPMENT_TEAM="$TEAM" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" CODE_SIGNING_ALLOWED=NO archive
           opts="$RUNNER_TEMP/ExportOptions.plist"
           plutil -create xml1 "$opts"
           plutil -insert method -string app-store-connect "$opts"
