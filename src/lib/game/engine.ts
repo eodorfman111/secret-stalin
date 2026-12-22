@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+const randomUUID = () => crypto.randomUUID();
 import { BOT_NAMES, ROLE_COUNTS, freshDeck, partyOf, powersForCount } from "./rules";
 import { cryptoRng, pick, shuffle, type Rng } from "./rng";
 import { GameError, type GameState, type Player, type Policy, type Role, type Vote } from "./types";
@@ -640,3 +640,4 @@ export function touch(state: GameState, actorId: string): GameState {
   if (spectator) spectator.lastSeenAt = now();
   return next;
 }
+

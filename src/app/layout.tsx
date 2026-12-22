@@ -1,18 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Oswald, Source_Sans_3 } from "next/font/google";
 import "./globals.css";
-
-const display = Oswald({
-  subsets: ["latin"],
-  weight: ["500", "700"],
-  variable: "--font-display",
-});
-
-const body = Source_Sans_3({
-  subsets: ["latin"],
-  weight: ["400", "700"],
-  variable: "--font-body",
-});
 
 export const metadata: Metadata = {
   title: "Secret Stalin",
@@ -24,8 +11,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  themeColor: "#8f1d1d",
+
+  themeColor: "#14191b",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -39,7 +26,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <meta property="og:image:height" content="630" />
         <meta name="twitter:card" content="summary_large_image" />
       </head>
-      <body className={`${display.variable} ${body.variable}`}>{children}</body>
+      <body>{children}</body>
     </html>
   );
 }
+

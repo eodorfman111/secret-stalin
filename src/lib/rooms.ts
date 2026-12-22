@@ -1,27 +1,7 @@
 import { sql, withTransaction, type QueryFn } from "./db";
 import { hashToken, newId, newRoomCode, newToken, tokensMatch } from "./auth";
-import {
-  ackPrivate,
-  addBot,
-  addHuman,
-  addSpectator,
-  callSpecialElection,
-  castVote,
-  premierEnact,
-  createLobby,
-  executePlayer,
-  investigate,
-  leaveSeat,
-  nominate,
-  playAgain,
-  chairmanDiscard,
-  proposeVeto,
-  removeBot,
-  respondVeto,
-  runBots,
-  startGame,
-  touch,
-} from "./game/engine";
+import { addHuman, addSpectator, createLobby, leaveSeat, runBots, touch } from "./game/engine";
+import {dispatch,type ActionBody} from "./game/action";
 import { viewFor } from "./game/view";
 import { GameError, type ClientView, type GameState, type Vote } from "./game/types";
 
@@ -147,39 +127,12 @@ export async function leaveRoom(code: string, token: string): Promise<void> {
   });
 }
 
-type ActionBody = {
-  type?: string;
-  targetId?: string;
-  index?: number;
-  vote?: Vote;
-  accept?: boolean;
-  botId?: string;
-};
-
 export async function applyAction(code: string, token: string, body: ActionBody): Promise<ClientView> {
   return withTransaction(async (query) => {
     const room = await loadRoom(query, code, true);
     const actor = findActor(room.state, token);
     if (actor.kind !== "player") throw new GameError("The table board cannot act");
-    let state = room.state;
-    const type = body.type ?? "";
-    if (type === "add_bot") state = addBot(state, actor.id);
-    else if (type === "remove_bot") state = removeBot(state, actor.id, String(body.botId ?? ""));
-    else if (type === "start") state = startGame(state, actor.id);
-    else if (type === "play_again") state = playAgain(state, actor.id);
-    else if (type === "nominate") state = nominate(state, actor.id, String(body.targetId ?? ""));
-    else if (type === "vote") state = castVote(state, actor.id, body.vote as Vote);
-    else if (type === "discard") state = chairmanDiscard(state, actor.id, Number(body.index));
-    else if (type === "enact") state = premierEnact(state, actor.id, Number(body.index));
-    else if (type === "propose_veto") state = proposeVeto(state, actor.id);
-    else if (type === "respond_veto") state = respondVeto(state, actor.id, Boolean(body.accept));
-    else if (type === "investigate") state = investigate(state, actor.id, String(body.targetId ?? ""));
-    else if (type === "ack") state = ackPrivate(state, actor.id);
-    else if (type === "special") state = callSpecialElection(state, actor.id, String(body.targetId ?? ""));
-    else if (type === "execute") state = executePlayer(state, actor.id, String(body.targetId ?? ""));
-    else throw new GameError("Unknown action");
-    state = runBots(state);
-    state = touch(state, actor.id);
+    const state = dispatch(room.state, actor, body);
     await saveRoom(query, code, state, room.version);
     return viewFor(state, actor.id, "player");
   });
@@ -190,3 +143,4 @@ export async function roomVersion(code: string): Promise<number> {
   if (!rows[0]) throw new GameError("Room not found", 404);
   return rows[0].version;
 }
+

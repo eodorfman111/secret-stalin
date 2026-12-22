@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ClientView, Policy, Role, Vote } from "@/lib/game/types";
 
+import { Poster, Sound } from "./Stage";
+import { LocalTable } from "./LocalTable";
+
 const SESSION_KEY = "secretStalin.session";
 
 type Session = {
@@ -30,7 +33,7 @@ function saveSession(session: Session) {
 function clearSession() {
   localStorage.removeItem(SESSION_KEY);
   localStorage.removeItem("secretHitler.session");
-  sessionStorage.clear();
+  
   const url = new URL(window.location.href);
   url.search = "";
   window.history.replaceState({}, "", url.pathname);
@@ -56,7 +59,14 @@ function policyLabel(policy: Policy) {
   return policy === "reformer" ? "Reformer" : "Stalinist";
 }
 
-export function GameApp() {
+export function GameApp({offline=false}:{offline?:boolean}={}) {
+  const [local,open]=useState(false);
+  useEffect(()=>{
+    const hide=()=>setPeek(false);
+    document.addEventListener("visibilitychange",hide);
+    window.addEventListener("blur",hide);
+    return ()=>{document.removeEventListener("visibilitychange",hide);window.removeEventListener("blur",hide)};
+  },[]);
   const [session, setSession] = useState<Session | null>(null);
   const [view, setView] = useState<ClientView | null>(null);
   const [name, setName] = useState("");
@@ -78,7 +88,7 @@ export function GameApp() {
   }, [applyView]);
 
   useEffect(() => {
-    const existing = loadSession();
+    const existing = offline ? null : loadSession();
     if (!existing) {
       setBooted(true);
       return;
@@ -93,7 +103,7 @@ export function GameApp() {
         setView(null);
       })
       .finally(() => setBooted(true));
-  }, [refresh]);
+  }, [refresh, offline]);
 
   useEffect(() => {
     sessionRef.current = session;
@@ -133,7 +143,7 @@ export function GameApp() {
   }, [session, applyView, refresh]);
 
   const act = async (body: Record<string, unknown>) => {
-    if (!session) return;
+    if (!session || busy) return;
     setBusy(true);
     try {
       const next = await api<ClientView>(`/api/rooms/${session.code}/action`, {
@@ -204,6 +214,7 @@ export function GameApp() {
     }
   };
 
+  if(local)return <LocalTable onExit={()=>open(false)}/>;
   if (!booted) {
     return (
       <main className="shell">
@@ -214,7 +225,7 @@ export function GameApp() {
 
   if (!session || !view) {
     return (
-      <Home
+      <Home offline={offline} local={()=>open(true)}
         name={name}
         code={code}
         error={error}
@@ -246,6 +257,7 @@ export function GameApp() {
 }
 
 function Home(props: {
+  offline:boolean; local:()=>void;
   name: string;
   code: string;
   error: string;
@@ -256,50 +268,34 @@ function Home(props: {
   onJoin: () => void;
   onBoard: () => void;
 }) {
-  return (
-    <main className="shell home">
-      <div className="crest" aria-hidden="true">★</div>
-      <p className="eyebrow">A secret game of loyalty</p>
-      <h1>Secret Stalin</h1>
-      <p className="lede">
-        Five to ten players. Reformers against Stalinists. Pass phones around the table, or play remotely. Keep your role hidden.
-      </p>
-      <label>
-        Your name
-        <input
-          value={props.name}
-          maxLength={18}
-          autoComplete="nickname"
-          placeholder="Anya"
-          onChange={(e) => props.onName(e.target.value)}
-        />
-      </label>
-      <button className="primary" disabled={props.busy || props.name.trim().length < 1} onClick={props.onCreate}>
-        Create Room
-      </button>
-      <div className="rule" />
-      <label>
-        Room code
-        <input
-          value={props.code}
-          maxLength={4}
-          autoCapitalize="characters"
-          placeholder="ABCD"
-          onChange={(e) => props.onCode(e.target.value.toUpperCase())}
-        />
-      </label>
-      <button disabled={props.busy || props.code.trim().length !== 4 || props.name.trim().length < 1} onClick={props.onJoin}>
-        Join Room
-      </button>
-      <button className="ghost" disabled={props.busy || props.code.trim().length !== 4} onClick={props.onBoard}>
-        Join as Table Board
-      </button>
-      {props.error ? <p className="error">{props.error}</p> : null}
-      <p className="fine">
-        Inspired by the classic social deduction ruleset, used under CC BY-NC-SA 4.0. Not for commercial use.
-      </p>
-    </main>
-  );
+  const [mode,setMode]=useState("menu");
+  const join=mode==="Join room",board=mode==="Table board";
+  return <main className="shell home">
+    <Sound/><Poster/>
+    <div className="tag">★　5–10 players　 /　 Social deduction　★</div>
+    <div className="paper">
+      {mode==="menu"?<>
+        {props.offline?<><h2>Gather the table</h2><p>Pass one phone between friends or take on the bots alone.</p></>:
+          <div className="row">{["Create room","Join room"].map(m=><button key={m} className={m==="Create room"?"primary":""} onClick={()=>setMode(m)}>{m}</button>)}</div>}
+        <button className={props.offline?"primary":""} onClick={props.local}>Play on one device</button>
+        {!props.offline&&<button className="ghost" onClick={()=>setMode("Table board")}>Table board</button>}
+      </>:<form onSubmit={e=>{e.preventDefault();(board?props.onBoard:join?props.onJoin:props.onCreate)()}}>
+        <h2>{mode}</h2>
+        {!board&&<label>Your name<input required maxLength={18} value={props.name} placeholder="Name" onChange={e=>props.onName(e.target.value)}/></label>}
+        {(join||board)&&<label>Room code<input required minLength={4} maxLength={4} placeholder="ABCD" value={props.code} onChange={e=>props.onCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,""))}/></label>}
+        {props.error&&<p className="error">{props.error}</p>}
+        <button className="primary" disabled={props.busy||(!board&&!props.name.trim())||((board||join)&&props.code.length!==4)}>{mode}</button>
+        <button type="button" className="ghost" disabled={props.busy} onClick={()=>setMode("menu")}>Back</button>
+      </form>}
+      <details><summary>How to play</summary>
+        <p>Check your role in private. Each round the Chairman nominates a Premier. Discuss, then vote. Da needs a majority.</p>
+        <p>The Chairman draws three policies and discards one. The Premier enacts one of the remaining two. Three failed elections force the top policy into law.</p>
+        <p><b>Reformers</b> win by passing five policies or executing Stalin.</p>
+        <p><b>Stalinists</b> win by passing six policies or electing Stalin as Premier once three red policies are in force.</p>
+      </details>
+    </div>
+    <p className="fine">CC BY-NC-SA 4.0 · Noncommercial edition</p>
+  </main>;
 }
 
 function Tracks({ view, large }: { view: ClientView; large?: boolean }) {
@@ -348,6 +344,7 @@ function powerShort(power: string) {
   return power;
 }
 
+
 function SeatList({ view, onPick, pickLabel }: { view: ClientView; onPick?: (id: string) => void; pickLabel?: string }) {
   return (
     <ul className="seats">
@@ -393,7 +390,7 @@ function Feed({ view }: { view: ClientView }) {
 function VoteReveal({ view }: { view: ClientView }) {
   if (!view.revealedVotes) return null;
   return (
-    <div className="votes">
+    <div className="votes" key={JSON.stringify(view.revealedVotes)}>
       <strong>{view.lastVotePassed ? "Government elected" : "Government failed"}</strong>
       <div>
         {view.players
@@ -408,7 +405,7 @@ function VoteReveal({ view }: { view: ClientView }) {
   );
 }
 
-function RoleCard({ view, peek, setPeek }: { view: ClientView; peek: boolean; setPeek: (value: boolean) => void }) {
+export function RoleCard({ view, peek, setPeek }: { view: ClientView; peek: boolean; setPeek: (value: boolean) => void }) {
   if (!view.secret) return null;
   const secret = view.secret;
   return (
@@ -444,7 +441,7 @@ function RoleCard({ view, peek, setPeek }: { view: ClientView; peek: boolean; se
       ) : (
         <>
           <p className="eyebrow">Hold to peek</p>
-          <h2>Secret</h2>
+          <h2>Classified</h2>
           <p>Keep this card hidden from the table.</p>
         </>
       )}
@@ -478,7 +475,7 @@ function Hand({
   onVeto?: () => void;
 }) {
   return (
-    <div className="hand">
+    <div className="hand" key={action}>
       {cards.map((card, index) => (
         <button key={`${card}-${index}`} className={`policy ${card}`} onClick={() => onPick(index)}>
           <span>{policyLabel(card)}</span>
@@ -494,7 +491,8 @@ function Hand({
   );
 }
 
-function PlayerScreen(props: {
+export function PlayerScreen(props: {
+  local?:boolean;
   view: ClientView;
   error: string;
   busy: boolean;
@@ -509,10 +507,11 @@ function PlayerScreen(props: {
 
   return (
     <main className="shell play">
+      <Sound cue={view.phase}/>
       <header className="topbar">
         <div>
-          <p className="eyebrow">Room</p>
-          <strong className="code">{view.code}</strong>
+          <p className="eyebrow">{props.local?"On device":"Room"}</p>
+          <strong className="code">{props.local?view.you?.name:view.code}</strong>
         </div>
         <button className="ghost" onClick={props.onLeave}>
           Leave Game
@@ -525,7 +524,7 @@ function PlayerScreen(props: {
         <RoleCard view={view} peek={props.peek} setPeek={props.setPeek} />
       ) : null}
 
-      <p className="prompt">{view.prompt}</p>
+      {view.phase!=="game_over" && <p className="prompt" key={view.phase} aria-live="polite">{view.prompt}</p>}
       {president ? (
         <p className="muted center">
           Chairman: {president.name}
@@ -535,7 +534,7 @@ function PlayerScreen(props: {
 
       {view.phase === "lobby" ? (
         <section className="panel">
-          <h2>Lobby</h2>
+          <h2>Lobby · {view.players.length}/10</h2>
           <p>Need 5 to 10 players. The host can add bots for a smaller table.</p>
           <SeatList view={view} />
           {view.you?.isHost ? (
@@ -564,24 +563,6 @@ function PlayerScreen(props: {
                 ))
             : null}
         </section>
-      ) : null}
-
-      {view.phase === "nomination" && view.canAct ? (
-        <SeatList view={view} onPick={(id) => props.onAct({ type: "nominate", targetId: id })} pickLabel="Nominate" />
-      ) : view.phase !== "lobby" ? (
-        <SeatList
-          view={view}
-          onPick={
-            view.canAct && (view.phase === "power_investigate" || view.phase === "power_special" || view.phase === "power_execution")
-              ? (id) =>
-                  props.onAct({
-                    type: view.phase === "power_investigate" ? "investigate" : view.phase === "power_special" ? "special" : "execute",
-                    targetId: id,
-                  })
-              : undefined
-          }
-          pickLabel={view.phase === "power_execution" ? "Execute" : view.phase === "power_investigate" ? "Investigate" : "Choose"}
-        />
       ) : null}
 
       {view.phase === "voting" && view.you?.alive ? (
@@ -644,7 +625,7 @@ function PlayerScreen(props: {
       ) : null}
 
       {view.phase === "game_over" ? (
-        <section className="panel">
+        <section className={"panel victory "+view.winner}>
           <h2>{view.winner === "reformer" ? "Reformers win" : "Stalinists win"}</h2>
           <p>{view.winReason}</p>
           {view.you?.isHost ? (
@@ -655,6 +636,24 @@ function PlayerScreen(props: {
             <p className="muted">Waiting for the host to deal again.</p>
           )}
         </section>
+      ) : null}
+
+      {view.phase === "nomination" && view.canAct ? (
+        <SeatList view={view} onPick={(id) => props.onAct({ type: "nominate", targetId: id })} pickLabel="Nominate" />
+      ) : view.phase !== "lobby" ? (
+        <SeatList
+          view={view}
+          onPick={
+            view.canAct && (view.phase === "power_investigate" || view.phase === "power_special" || view.phase === "power_execution")
+              ? (id) =>
+                  props.onAct({
+                    type: view.phase === "power_investigate" ? "investigate" : view.phase === "power_special" ? "special" : "execute",
+                    targetId: id,
+                  })
+              : undefined
+          }
+          pickLabel={view.phase === "power_execution" ? "Execute" : view.phase === "power_investigate" ? "Investigate" : "Choose"}
+        />
       ) : null}
 
       {props.error ? <p className="error">{props.error}</p> : null}
@@ -668,6 +667,7 @@ function Board({ view, onLeave }: { view: ClientView; onLeave: () => void }) {
   const chancellor = view.players.find((p) => p.id === view.premierCandidateId);
   return (
     <main className="shell board">
+      <Sound cue={view.phase}/>
       <header className="topbar">
         <div>
           <p className="eyebrow">Table Board · Room</p>
@@ -679,7 +679,7 @@ function Board({ view, onLeave }: { view: ClientView; onLeave: () => void }) {
       </header>
       <h1>Secret Stalin</h1>
       <Tracks view={view} large />
-      <p className="prompt">{view.prompt}</p>
+      <p className="prompt" key={view.phase} aria-live="polite">{view.prompt}</p>
       <p className="center">
         Chairman: {president?.name ?? "—"} · Premier: {chancellor?.name ?? "—"}
       </p>
@@ -689,3 +689,4 @@ function Board({ view, onLeave }: { view: ClientView; onLeave: () => void }) {
     </main>
   );
 }
+

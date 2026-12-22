@@ -1,9 +1,8 @@
-import { randomInt } from "node:crypto";
 
 export type Rng = () => number;
 
 export function cryptoRng(): number {
-  return randomInt(0, 1_000_000_000) / 1_000_000_000;
+  return crypto.getRandomValues(new Uint32Array(1))[0]! / 4294967296;
 }
 
 export function shuffle<T>(items: T[], rng: Rng = cryptoRng): T[] {
@@ -19,3 +18,4 @@ export function pick<T>(items: T[], rng: Rng = cryptoRng): T {
   if (items.length === 0) throw new Error("Cannot pick from an empty list");
   return items[Math.floor(rng() * items.length)]!;
 }
+
