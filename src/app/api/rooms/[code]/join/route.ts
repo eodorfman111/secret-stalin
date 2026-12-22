@@ -10,7 +10,7 @@ export async function POST(request: Request, context: { params: Promise<{ code: 
     rateLimit(`join:${clientKey(request)}`, 40, 60_000);
     const { code: raw } = await context.params;
     const code = cleanCode(raw);
-    if (code.length !== 4) throw new GameError("Enter a 4-letter room code");
+    if (![4,6].includes(code.length)) throw new GameError("Enter a 6-letter room code");
     const body = (await request.json().catch(() => ({}))) as { name?: string; board?: boolean };
     const board = Boolean(body.board);
     const name = cleanName(body.name);

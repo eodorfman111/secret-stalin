@@ -24,9 +24,9 @@ export function tokensMatch(token: string, tokenHash: string | null) {
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 
 export function newRoomCode() {
-  const bytes = randomBytes(4);
+  const bytes = randomBytes(6);
   let code = "";
-  for (let i = 0; i < 4; i += 1) code += CODE_ALPHABET[bytes[i]! % CODE_ALPHABET.length];
+  for (let i = 0; i < 6; i += 1) code += CODE_ALPHABET[bytes[i]! % CODE_ALPHABET.length];
   return code;
 }
 
@@ -37,5 +37,5 @@ export function cleanName(raw: unknown): string {
 
 export function cleanCode(raw: unknown): string {
   if (typeof raw !== "string") return "";
-  return raw.trim().toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
+  return raw.trim().toUpperCase().replace(/[^A-Z]/g, "");
 }

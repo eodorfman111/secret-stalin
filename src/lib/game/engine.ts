@@ -64,11 +64,11 @@ function draw(state: GameState, count: number, rng: Rng): Policy[] {
 
 function checkPolicyWin(state: GameState): boolean {
   if (state.reformerPolicies >= 5) {
-    endGame(state, "reformer", "Five Reformer policies were enacted.");
+    endGame(state, "reformer", "Five Liberal policies were enacted.");
     return true;
   }
   if (state.stalinistPolicies >= 6) {
-    endGame(state, "stalinist", "Six Stalinist policies were enacted.");
+    endGame(state, "stalinist", "Six Fascist policies were enacted.");
     return true;
   }
   return false;
@@ -82,7 +82,7 @@ function endGame(state: GameState, winner: "reformer" | "stalinist", reason: str
   state.premierHand = null;
   state.peekCards = null;
   state.investigation = null;
-  event(state, winner === "reformer" ? `Reformers win. ${reason}` : `Stalinists win. ${reason}`);
+  event(state, winner === "reformer" ? `Liberals win. ${reason}` : `Fascists win. ${reason}`);
 }
 
 function enactPolicy(state: GameState, policy: Policy, source: "government" | "chaos", rng: Rng) {
@@ -95,8 +95,8 @@ function enactPolicy(state: GameState, policy: Policy, source: "government" | "c
   event(
     state,
     source === "chaos"
-      ? `Chaos: a ${policy === "reformer" ? "Reformer" : "Stalinist"} policy was enacted from the top of the deck.`
-      : `A ${policy === "reformer" ? "Reformer" : "Stalinist"} policy was enacted.`,
+      ? `Chaos: a ${policy === "reformer" ? "Liberal" : "Fascist"} policy was enacted from the top of the deck.`
+      : `A ${policy === "reformer" ? "Liberal" : "Fascist"} policy was enacted.`,
   );
   if (checkPolicyWin(state)) return;
   if (source === "chaos" || policy === "reformer") {
@@ -389,7 +389,7 @@ function finishVote(state: GameState, rng: Rng) {
   state.lastElectedPremierId = chancellor.id;
   event(state, `${president.name} and ${chancellor.name} were elected.`);
   if (state.stalinistPolicies >= 3 && chancellor.role === "stalin") {
-    endGame(state, "stalinist", "Stalin was elected Premier after three Stalinist policies.");
+    endGame(state, "stalinist", "Stalin was elected Premier after three Fascist policies.");
     return;
   }
   if (state.stalinistPolicies >= 3) {

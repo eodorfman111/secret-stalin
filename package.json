@@ -22,8 +22,8 @@
   },
   "scripts": {
     "dev": "next dev --port 3000",
-    "build": "next build && node scripts/migrate.mjs",
-    "start": "next start",
+    "build": "next build",
+    "start": "node scripts/migrate.mjs && next start",
     "test": "tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
     "bundle:ios": "node scripts/ios.mjs"

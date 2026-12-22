@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ClientView, Policy, Role, Vote } from "@/lib/game/types";
 
-import { Poster, Sound } from "./Stage";
+import { Poster, Sound, paper } from "./Stage";
 import { LocalTable } from "./LocalTable";
 
 const SESSION_KEY = "secretStalin.session";
@@ -51,12 +51,12 @@ async function api<T>(path: string, init?: RequestInit & { token?: string }): Pr
 
 function roleLabel(role: Role) {
   if (role === "stalin") return "Stalin";
-  if (role === "stalinist") return "Stalinist";
-  return "Reformer";
+  if (role === "stalinist") return "Fascist";
+  return "Liberal";
 }
 
 function policyLabel(policy: Policy) {
-  return policy === "reformer" ? "Reformer" : "Stalinist";
+  return policy === "reformer" ? "Liberal" : "Fascist";
 }
 
 export function GameApp({offline=false}:{offline?:boolean}={}) {
@@ -282,16 +282,16 @@ function Home(props: {
       </>:<form onSubmit={e=>{e.preventDefault();(board?props.onBoard:join?props.onJoin:props.onCreate)()}}>
         <h2>{mode}</h2>
         {!board&&<label>Your name<input required maxLength={18} value={props.name} placeholder="Name" onChange={e=>props.onName(e.target.value)}/></label>}
-        {(join||board)&&<label>Room code<input required minLength={4} maxLength={4} placeholder="ABCD" value={props.code} onChange={e=>props.onCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,""))}/></label>}
+        {(join||board)&&<label>Room code<input required minLength={4} maxLength={6} placeholder="ABCDEF" value={props.code} onChange={e=>props.onCode(e.target.value.toUpperCase().replace(/[^A-Z]/g,""))}/></label>}
         {props.error&&<p className="error">{props.error}</p>}
-        <button className="primary" disabled={props.busy||(!board&&!props.name.trim())||((board||join)&&props.code.length!==4)}>{mode}</button>
+        <button className="primary" disabled={props.busy||(!board&&!props.name.trim())||((board||join)&&![4,6].includes(props.code.length))}>{mode}</button>
         <button type="button" className="ghost" disabled={props.busy} onClick={()=>setMode("menu")}>Back</button>
       </form>}
       <details><summary>How to play</summary>
         <p>Check your role in private. Each round the Chairman nominates a Premier. Discuss, then vote. Da needs a majority.</p>
         <p>The Chairman draws three policies and discards one. The Premier enacts one of the remaining two. Three failed elections force the top policy into law.</p>
-        <p><b>Reformers</b> win by passing five policies or executing Stalin.</p>
-        <p><b>Stalinists</b> win by passing six policies or electing Stalin as Premier once three red policies are in force.</p>
+        <p><b>Liberals</b> win by passing five policies or executing Stalin.</p>
+        <p><b>Fascists</b> win by passing six policies or electing Stalin as Premier once three red policies are in force.</p>
       </details>
     </div>
     <p className="fine">CC BY-NC-SA 4.0 · Noncommercial edition</p>
@@ -302,7 +302,7 @@ function Tracks({ view, large }: { view: ClientView; large?: boolean }) {
   return (
     <section className={`tracks ${large ? "large" : ""}`}>
       <div className="track reformer">
-        <header>Reformer</header>
+        <header>Liberal</header>
         <div className="slots">
           {Array.from({ length: 5 }, (_, i) => (
             <span key={i} className={i < view.reformerPolicies ? "filled" : ""}>
@@ -312,7 +312,7 @@ function Tracks({ view, large }: { view: ClientView; large?: boolean }) {
         </div>
       </div>
       <div className="track stalinist">
-        <header>Stalinist {view.vetoUnlocked ? "· Veto unlocked" : ""}</header>
+        <header>Fascist {view.vetoUnlocked ? "· Veto unlocked" : ""}</header>
         <div className="slots">
           {Array.from({ length: 6 }, (_, i) => (
             <span key={i} className={i < view.stalinistPolicies ? "filled" : ""}>
@@ -406,22 +406,40 @@ function VoteReveal({ view }: { view: ClientView }) {
 }
 
 export function RoleCard({ view, peek, setPeek }: { view: ClientView; peek: boolean; setPeek: (value: boolean) => void }) {
+  const drag=useRef<{id:number;y:number;drawn:boolean}|null>(null);
+  function seal(el:HTMLElement){
+    drag.current=null;
+    el.style.removeProperty("--lift");
+    setPeek(false);
+  }
   if (!view.secret) return null;
   const secret = view.secret;
   return (
     <section
       className={`rolecard ${peek ? "open" : ""}`}
-      onPointerDown={() => setPeek(true)}
-      onPointerUp={() => setPeek(false)}
-      onPointerLeave={() => setPeek(false)}
-      onPointerCancel={() => setPeek(false)}
+      onPointerDown={e=>{
+        if(!e.isPrimary||e.button!==0)return;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        drag.current={id:e.pointerId,y:e.clientY,drawn:false};
+        paper(false);
+      }}
+      onPointerMove={e=>{
+        const d=drag.current;
+        if(!d||d.id!==e.pointerId)return;
+        const lift=Math.min(64,Math.max(0,d.y-e.clientY));
+        e.currentTarget.style.setProperty("--lift", -lift+"px");
+        if(lift>=44&&!d.drawn){d.drawn=true;paper(true);setPeek(true)}
+        if(lift<22&&d.drawn){d.drawn=false;setPeek(false)}
+      }}
+      onLostPointerCapture={e=>{if(drag.current?.id===e.pointerId)seal(e.currentTarget)}}
+      onPointerCancel={e=>seal(e.currentTarget)}
       onContextMenu={(e) => e.preventDefault()}
     >
       {peek ? (
         <>
           <p className="eyebrow">Secret role</p>
           <h2>{roleLabel(secret.role)}</h2>
-          <p>Party membership: {secret.party === "reformer" ? "Reformer" : "Stalinist"}</p>
+          <p>Party membership: {secret.party === "reformer" ? "Liberal" : "Fascist"}</p>
           {secret.allies.length > 0 ? (
             <ul>
               {secret.allies.map((ally) => (
@@ -434,15 +452,15 @@ export function RoleCard({ view, peek, setPeek }: { view: ClientView; peek: bool
             <p className="muted">
               {secret.role === "reformer"
                 ? "You know only your own loyalty."
-                : "Stalin does not know the other Stalinists."}
+                : "Stalin does not know the other Fascists."}
             </p>
           )}
         </>
       ) : (
         <>
-          <p className="eyebrow">Hold to peek</p>
+          <p className="eyebrow">Pull up and hold</p>
           <h2>Classified</h2>
-          <p>Keep this card hidden from the table.</p>
+          <p>Release to hide.</p>
         </>
       )}
       <button
@@ -452,6 +470,7 @@ export function RoleCard({ view, peek, setPeek }: { view: ClientView; peek: bool
         onPointerUp={(e) => e.stopPropagation()}
         onClick={(e) => {
           e.stopPropagation();
+          if(!peek)paper(true);
           setPeek(!peek);
         }}
       >
@@ -477,7 +496,7 @@ function Hand({
   return (
     <div className="hand" key={action}>
       {cards.map((card, index) => (
-        <button key={`${card}-${index}`} className={`policy ${card}`} onClick={() => onPick(index)}>
+        <button key={`${card}-${index}`} className={`policy ${card}`} onClick={() => {paper(true);onPick(index)}}>
           <span>{policyLabel(card)}</span>
           <small>{action}</small>
         </button>
@@ -617,7 +636,7 @@ export function PlayerScreen(props: {
       {view.investigation ? (
         <div className="panel">
           <h2>{view.investigation.targetName}</h2>
-          <p>Party membership: {view.investigation.party === "reformer" ? "Reformer" : "Stalinist"}</p>
+          <p>Party membership: {view.investigation.party === "reformer" ? "Liberal" : "Fascist"}</p>
           <button className="primary" onClick={() => props.onAct({ type: "ack" })}>
             Continue
           </button>
@@ -626,7 +645,7 @@ export function PlayerScreen(props: {
 
       {view.phase === "game_over" ? (
         <section className={"panel victory "+view.winner}>
-          <h2>{view.winner === "reformer" ? "Reformers win" : "Stalinists win"}</h2>
+          <h2>{view.winner === "reformer" ? "Liberals win" : "Fascists win"}</h2>
           <p>{view.winReason}</p>
           {view.you?.isHost ? (
             <button className="primary" onClick={() => props.onAct({ type: "play_again" })}>

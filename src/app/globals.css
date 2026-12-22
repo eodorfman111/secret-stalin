@@ -105,3 +105,14 @@ details p{text-align:left;margin:10px 0;font-size:15px}
 .play>.sound,.board>.sound{justify-self:end}
 .home>.rolecard{margin-top:12px}
 @media(max-width:365px){.rolecard:not(.open) h2{font-size:21px}.rolecard:not(.open){padding-right:120px}.policy{font-size:11px}}
+
+.rolecard{touch-action:none;translate:0 var(--lift,0px);transition:translate .16s ease-out;z-index:1}
+.rolecard:active{transition:none;box-shadow:0 17px 30px #0007}
+.rolecard.open{animation:unseal .25s ease-out}
+@keyframes unseal{from{transform:perspective(700px) rotateX(42deg);filter:brightness(.6)}}
+.votes span{animation-fill-mode:backwards}
+.votes span:nth-child(n+3){animation-delay:.16s}
+.votes span:nth-child(n+5){animation-delay:.28s}
+.votes span:nth-child(n+7){animation-delay:.4s}
+.victory{animation:finalSeal .85s both}
+@keyframes finalSeal{0%{opacity:0;transform:scale(.72) rotate(-5deg)}65%{transform:scale(1.04)}80%{transform:scale(.98)}100%{box-shadow:0 0 30px #efb75555}}

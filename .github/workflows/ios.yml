@@ -19,6 +19,17 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Prepare multiplayer client and offline backup
+        env:
+          GAME_URL: ${{ vars.GAME_URL }}
+          RELEASE: ${{ inputs.upload }}
+        run: |
+          npm ci
+          npm run bundle:ios
+          node scripts/configure-ios.mjs
       - name: Compile bundled game without signing
         run: |
           test -s ios/Game.html
@@ -33,6 +44,17 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Prepare multiplayer client and offline backup
+        env:
+          GAME_URL: ${{ vars.GAME_URL }}
+          RELEASE: ${{ inputs.upload }}
+        run: |
+          npm ci
+          npm run bundle:ios
+          node scripts/configure-ios.mjs
       - name: Archive and upload using automatic signing
         env:
           TEAM: ${{ secrets.APPLE_TEAM_ID }}

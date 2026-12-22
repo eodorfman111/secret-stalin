@@ -2,7 +2,32 @@ import {useEffect,useState} from "react";
 
 // A slow minor-key ostinato. All voices are synthesized on the device.
 let ctx:AudioContext|undefined;
-let enabled=false;
+let enabled=true;
+function unlock(){
+  if(!enabled||document.hidden)return;
+  ctx??=new AudioContext();
+  void ctx.resume().then(score).catch(()=>{});
+}
+export function paper(release:boolean){
+  if(release){
+    const w=window as Window & {webkit?:{messageHandlers?:{impact?:{postMessage:(n:number)=>void}}}};
+    w.webkit?.messageHandlers?.impact?.postMessage(1);
+  }
+  unlock();
+  if(!enabled||!ctx)return;
+  const t=ctx.currentTime, duration=release?.13:.24;
+  const b=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*duration),ctx.sampleRate);
+  const samples=b.getChannelData(0);
+  for(let i=0;i<samples.length;i++){
+    const x=i/samples.length;
+    samples[i]=(Math.random()*2-1)*Math.sin(Math.PI*x)*(.12+.06*Math.sin(33*x));
+  }
+  const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter();
+  source.buffer=b;filter.type="bandpass";
+  filter.frequency.setValueAtTime(release?4200:900,t);
+  filter.frequency.exponentialRampToValueAtTime(release?900:3800,t+duration);
+  source.connect(filter).connect(ctx.destination);source.start(t);
+}
 let pulse=0, next=0;
 function note(midi:number,at:number,length:number,level:number,type:OscillatorType="sine"){
   if(!ctx||!enabled)return;
@@ -30,10 +55,14 @@ function score(){
 export function Sound({cue}:{cue?:string}){
   const [on,set]=useState(enabled);
   useEffect(()=>{
+    enabled=localStorage.getItem("table.sound")!=="off";
+    set(enabled);
+    window.addEventListener("pointerdown",unlock,true);
+    window.addEventListener("click",unlock,true);
     const timer=window.setInterval(score,90);
     function pause(){if(document.hidden)void ctx?.suspend();else if(enabled)void ctx?.resume()}
     document.addEventListener("visibilitychange",pause);
-    return ()=>{clearInterval(timer);document.removeEventListener("visibilitychange",pause)};
+    return ()=>{window.removeEventListener("pointerdown",unlock,true);window.removeEventListener("click",unlock,true);clearInterval(timer);document.removeEventListener("visibilitychange",pause)};
   },[]);
   useEffect(()=>{
     if(!cue||!ctx)return;
@@ -41,7 +70,7 @@ export function Sound({cue}:{cue?:string}){
     (cue==="game_over"?[50,57,62,65,69,74]:cue==="voting"?[50,57]:[62]).forEach((n,i)=>note(n,t+i*.105,.65,.052,"triangle"));
   },[cue]);
   return <button className="sound" aria-pressed={on} onClick={()=>{
-    ctx??=new AudioContext(); enabled=!enabled;set(enabled);
+    ctx??=new AudioContext(); enabled=!enabled;set(enabled);localStorage.setItem("table.sound",enabled?"on":"off");
     if(enabled){void ctx.resume();score()}else void ctx.suspend();
   }}><span aria-hidden="true">♫</span> {on?"Music on":"Music off"}</button>
 }
