@@ -6,10 +6,19 @@ const MUTE_KEY = "secretStalin.muted";
 
 let ctx: AudioContext | undefined;
 let master: GainNode | undefined;
+let compressor: DynamicsCompressorNode | undefined;
 let muted = false;
 let musicOn = false;
+let unlocked = false;
 let pulse = 0, next = 0;
 const listeners = new Set<() => void>();
+
+type AudioContextCtor = typeof AudioContext;
+
+function AudioContextClass(): AudioContextCtor | undefined {
+  if (typeof window === "undefined") return undefined;
+  return window.AudioContext || (window as Window & { webkitAudioContext?: AudioContextCtor }).webkitAudioContext;
+}
 
 function notify() {
   for (const listener of listeners) listener();
@@ -25,22 +34,57 @@ function readMuted() {
 
 function audio(): AudioContext | undefined {
   if (typeof window === "undefined") return undefined;
-  ctx ??= new AudioContext();
+  const Ctor = AudioContextClass();
+  if (!Ctor) return undefined;
+  ctx ??= new Ctor();
   if (!master) {
+    compressor = ctx.createDynamicsCompressor();
+    compressor.threshold.value = -18;
+    compressor.knee.value = 18;
+    compressor.ratio.value = 3;
+    compressor.attack.value = 0.003;
+    compressor.release.value = 0.18;
     master = ctx.createGain();
-    master.gain.value = muted ? 0 : 1;
-    master.connect(ctx.destination);
+    master.gain.value = muted ? 0 : 0.92;
+    master.connect(compressor).connect(ctx.destination);
   }
   return ctx;
 }
 
-export function unlockAudio() {
+function silentUnlock(context: AudioContext) {
+  const buffer = context.createBuffer(1, 1, context.sampleRate);
+  const source = context.createBufferSource();
+  source.buffer = buffer;
+  source.connect(context.destination);
+  source.start(0);
+}
+
+export function unlockSpeech() {
+  if (typeof window === "undefined" || !window.speechSynthesis) return;
+  try {
+    window.speechSynthesis.resume();
+    const warm = new SpeechSynthesisUtterance(" ");
+    warm.volume = 0;
+    window.speechSynthesis.speak(warm);
+  } catch {
+    /* captions still work if speech is unavailable */
+  }
+}
+
+export async function unlockAudio() {
   if (muted || document.hidden) return;
   const context = audio();
   if (!context) return;
-  void context.resume().then(() => {
+  try {
+    if (context.state !== "running") await context.resume();
+    if (!unlocked) {
+      silentUnlock(context);
+      unlocked = true;
+    }
     if (musicOn) score();
-  }).catch(() => undefined);
+  } catch {
+    /* iOS may still require a later tap */
+  }
 }
 
 function dest() {
@@ -61,7 +105,7 @@ function playNoise(duration: number, startHz: number, endHz: number, level: numb
   const context = audio();
   const output = dest();
   const buffer = noiseBuffer(duration);
-  if (!context || !output || !buffer || muted) return;
+  if (!context || !output || !buffer || muted || context.state !== "running") return;
   const source = context.createBufferSource();
   const filter = context.createBiquadFilter();
   const gain = context.createGain();
@@ -81,7 +125,7 @@ function playNoise(duration: number, startHz: number, endHz: number, level: numb
 function playTone(freq: number, duration: number, level: number, type: OscillatorType = "sine", delay = 0) {
   const context = audio();
   const output = dest();
-  if (!context || !output || muted) return;
+  if (!context || !output || muted || context.state !== "running") return;
   const voice = context.createOscillator();
   const gain = context.createGain();
   const t = context.currentTime + delay;
@@ -104,57 +148,63 @@ function haptic(ms = 12) {
   }
 }
 
+function afterUnlock(play: () => void) {
+  void unlockAudio().then(play);
+}
+
 export function sfxRiffle() {
-  unlockAudio();
-  playNoise(0.09, 2800, 1400, 0.11);
-  window.setTimeout(() => playNoise(0.08, 3200, 1600, 0.1), 55);
-  window.setTimeout(() => playNoise(0.1, 2400, 1100, 0.12), 110);
+  afterUnlock(() => {
+    playNoise(0.09, 2800, 1400, 0.18);
+    window.setTimeout(() => playNoise(0.08, 3200, 1600, 0.16), 55);
+    window.setTimeout(() => playNoise(0.1, 2400, 1100, 0.18), 110);
+  });
   haptic(10);
 }
 
 export function sfxWood() {
-  unlockAudio();
-  playTone(148, 0.16, 0.16, "triangle");
-  playTone(92, 0.22, 0.12, "sine", 0.01);
-  playNoise(0.05, 900, 280, 0.08, "lowpass");
+  afterUnlock(() => {
+    playTone(148, 0.16, 0.22, "triangle");
+    playTone(92, 0.22, 0.18, "sine", 0.01);
+    playNoise(0.05, 900, 280, 0.14, "lowpass");
+  });
   haptic(16);
 }
 
 export function sfxWhoosh() {
-  unlockAudio();
-  playNoise(0.22, 700, 2800, 0.1);
+  afterUnlock(() => playNoise(0.22, 700, 2800, 0.16));
   haptic(8);
 }
 
 export function sfxDeal() {
-  unlockAudio();
-  playNoise(0.12, 1800, 900, 0.1);
-  window.setTimeout(() => playNoise(0.11, 2100, 1000, 0.09), 70);
+  afterUnlock(() => {
+    playNoise(0.12, 1800, 900, 0.16);
+    window.setTimeout(() => playNoise(0.11, 2100, 1000, 0.15), 70);
+  });
   haptic(10);
 }
 
 export function sfxSelect() {
-  unlockAudio();
-  playNoise(0.05, 2400, 1200, 0.07);
+  afterUnlock(() => playNoise(0.05, 2400, 1200, 0.14));
 }
 
 export function sfxVote() {
-  unlockAudio();
-  playTone(210, 0.08, 0.07, "triangle");
-  playNoise(0.06, 800, 300, 0.06, "lowpass");
+  afterUnlock(() => {
+    playTone(210, 0.08, 0.16, "triangle");
+    playNoise(0.06, 800, 300, 0.12, "lowpass");
+  });
   haptic(8);
 }
 
 export function sfxEnact() {
-  unlockAudio();
-  playNoise(0.08, 1200, 400, 0.12, "lowpass");
-  playTone(120, 0.14, 0.1, "triangle");
+  afterUnlock(() => {
+    playNoise(0.08, 1200, 400, 0.18, "lowpass");
+    playTone(120, 0.14, 0.16, "triangle");
+  });
   haptic(14);
 }
 
 export function sfxPaper(release = true) {
-  unlockAudio();
-  playNoise(release ? 0.13 : 0.2, release ? 4200 : 900, release ? 900 : 3800, 0.08);
+  afterUnlock(() => playNoise(release ? 0.13 : 0.2, release ? 4200 : 900, release ? 900 : 3800, 0.15));
 }
 
 export function isMuted() {
@@ -168,7 +218,7 @@ export function setMuted(nextMuted: boolean) {
   } catch {
     /* ignore quota */
   }
-  if (master) master.gain.value = muted ? 0 : 1;
+  if (master) master.gain.value = muted ? 0 : 0.92;
   if (muted) void ctx?.suspend();
   else unlockAudio();
   notify();
@@ -191,7 +241,7 @@ export function useMuted() {
 function note(midi: number, at: number, length: number, level: number, type: OscillatorType = "sine") {
   const context = audio();
   const output = dest();
-  if (!context || !output || muted || !musicOn) return;
+  if (!context || !output || muted || !musicOn || context.state !== "running") return;
   const voice = context.createOscillator(), gain = context.createGain();
   voice.type = type;
   voice.frequency.value = 440 * Math.pow(2, (midi - 69) / 12);
@@ -211,9 +261,9 @@ function score() {
     const bar = Math.floor(pulse / 8) % 8, beat = pulse % 8;
     const bass = [38, 38, 34, 33, 38, 41, 31, 33][bar];
     const phrase = [69, 65, 64, 62, 65, 69, 70, 64, 74, 72, 69, 65, 67, 62, 64, 61];
-    if (beat === 0 || beat === 4) note(bass, next, 2, 0.09, "triangle");
-    if (beat % 2 === 0) note(bass + 12 + (beat === 2 ? 7 : 0), next, 0.4, 0.035, "triangle");
-    if (beat === 1 || beat === 6) note(phrase[bar * 2 + (beat === 6 ? 1 : 0)], next, 1.55, 0.038);
+    if (beat === 0 || beat === 4) note(bass, next, 2, 0.22, "triangle");
+    if (beat % 2 === 0) note(bass + 12 + (beat === 2 ? 7 : 0), next, 0.4, 0.14, "triangle");
+    if (beat === 1 || beat === 6) note(phrase[bar * 2 + (beat === 6 ? 1 : 0)], next, 1.55, 0.16);
     pulse++;
     next += 0.32;
   }
@@ -241,29 +291,37 @@ export function Sound({ cue }: { cue?: string }) {
   const [on, set] = useState(musicOn);
   useEffect(() => {
     muted = readMuted();
-    if (master) master.gain.value = muted ? 0 : 1;
-    const unlock = () => unlockAudio();
+    if (master) master.gain.value = muted ? 0 : 0.92;
+    const unlock = () => {
+      void unlockAudio();
+      unlockSpeech();
+    };
     window.addEventListener("pointerdown", unlock, true);
+    window.addEventListener("touchend", unlock, true);
     window.addEventListener("click", unlock, true);
     const timer = window.setInterval(score, 90);
     function pause() {
       if (document.hidden) void ctx?.suspend();
-      else if (!muted) void ctx?.resume();
+      else if (!muted) void unlockAudio();
     }
     document.addEventListener("visibilitychange", pause);
     return () => {
       window.removeEventListener("pointerdown", unlock, true);
+      window.removeEventListener("touchend", unlock, true);
       window.removeEventListener("click", unlock, true);
       clearInterval(timer);
       document.removeEventListener("visibilitychange", pause);
     };
   }, []);
   useEffect(() => {
-    if (!cue || !ctx || muted) return;
-    const t = ctx.currentTime;
-    (cue === "game_over" ? [50, 57, 62, 65, 69, 74] : cue === "voting" ? [50, 57] : [62]).forEach((n, i) =>
-      note(n, t + i * 0.105, 0.65, 0.052, "triangle"),
-    );
+    if (!cue || muted) return;
+    void unlockAudio().then(() => {
+      if (!ctx || muted) return;
+      const t = ctx.currentTime;
+      (cue === "game_over" ? [50, 57, 62, 65, 69, 74] : cue === "voting" ? [50, 57] : [62]).forEach((n, i) =>
+        note(n, t + i * 0.105, 0.65, 0.18, "triangle"),
+      );
+    });
   }, [cue]);
   return (
     <button
@@ -275,8 +333,7 @@ export function Sound({ cue }: { cue?: string }) {
         set(musicOn);
         if (musicOn) {
           setMuted(false);
-          unlockAudio();
-          score();
+          void unlockAudio().then(score);
         }
       }}
     >

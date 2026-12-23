@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { narratorLines, narratorProgress } from "@/lib/game/narrator";
 import type { ClientView } from "@/lib/game/types";
-import { isMuted } from "./Stage";
+import { isMuted, unlockAudio, unlockSpeech } from "./Stage";
 
 function speakLine(text: string) {
   if (typeof window === "undefined" || isMuted() || !window.speechSynthesis) return false;
@@ -12,6 +12,7 @@ function speakLine(text: string) {
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.rate = 0.96;
     utterance.pitch = 0.92;
+    window.speechSynthesis.resume();
     window.speechSynthesis.speak(utterance);
     return true;
   } catch {
@@ -112,6 +113,8 @@ export function NightPhase({
                 disabled={busy}
                 onClick={() => {
                   setPlayHere(true);
+                  void unlockAudio();
+                  unlockSpeech();
                   onAct({ type: "start_narrator" });
                 }}
               >
