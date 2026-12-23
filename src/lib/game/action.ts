@@ -1,10 +1,12 @@
 import {
+  ackNight,
   ackPrivate,
   addBot,
   callSpecialElection,
   castVote,
   premierEnact,
   executePlayer,
+  finishNight,
   investigate,
   nominate,
   playAgain,
@@ -13,10 +15,12 @@ import {
   removeBot,
   respondVeto,
   runBots,
+  setRevealMode,
   startGame,
+  startNarrator,
   touch,
 } from "./engine";
-import { GameError, type GameState, type Vote } from "./types";
+import { GameError, type GameState, type RevealMode, type Vote } from "./types";
 
 export type ActionBody = {
   type?: string;
@@ -25,13 +29,18 @@ export type ActionBody = {
   vote?: Vote;
   accept?: boolean;
   botId?: string;
+  mode?: RevealMode;
 };
 
 export function dispatch(state: GameState, actor: {id:string}, body: ActionBody) {
     const type = body.type ?? "";
     if (type === "add_bot") state = addBot(state, actor.id);
     else if (type === "remove_bot") state = removeBot(state, actor.id, String(body.botId ?? ""));
+    else if (type === "set_reveal_mode") state = setRevealMode(state, actor.id, body.mode as RevealMode);
     else if (type === "start") state = startGame(state, actor.id);
+    else if (type === "ack_night") state = ackNight(state, actor.id);
+    else if (type === "start_narrator") state = startNarrator(state, actor.id);
+    else if (type === "finish_night") state = finishNight(state, actor.id);
     else if (type === "play_again") state = playAgain(state, actor.id);
     else if (type === "nominate") state = nominate(state, actor.id, String(body.targetId ?? ""));
     else if (type === "vote") state = castVote(state, actor.id, body.vote as Vote);

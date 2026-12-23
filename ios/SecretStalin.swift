@@ -1,9 +1,17 @@
+import AVFoundation
 import SwiftUI
 import WebKit
+
+private func activatePlaybackSession() {
+    let session = AVAudioSession.sharedInstance()
+    try? session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+    try? session.setActive(true)
+}
 
 @main
 struct SecretStalinApp: App {
     @Environment(\.scenePhase) private var phase
+    init() { activatePlaybackSession() }
     var body: some Scene {
         WindowGroup {
             ZStack {
@@ -13,7 +21,11 @@ struct SecretStalinApp: App {
                     Color.black.ignoresSafeArea()
                     Text("CLASSIFIED").bold().tracking(3).foregroundColor(.white)
                 }
-            }.preferredColorScheme(.dark)
+            }
+            .preferredColorScheme(.dark)
+            .onChange(of: phase) { next in
+                if next == .active { activatePlaybackSession() }
+            }
         }
     }
 }
@@ -21,7 +33,11 @@ struct SecretStalinApp: App {
 struct Table: UIViewRepresentable {
     func makeCoordinator() -> Dialogs { Dialogs() }
     func makeUIView(context: Context) -> WKWebView {
-        let view = WKWebView()
+        activatePlaybackSession()
+        let config = WKWebViewConfiguration()
+        config.allowsInlineMediaPlayback = true
+        config.mediaTypesRequiringUserActionForPlayback = []
+        let view = WKWebView(frame: .zero, configuration: config)
         view.isOpaque = false
         view.backgroundColor = .clear
         view.scrollView.contentInsetAdjustmentBehavior = .never
