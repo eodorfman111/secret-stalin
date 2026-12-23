@@ -4,7 +4,7 @@ import {dispatch} from "../lib/game/action";
 import {viewFor} from "../lib/game/view";
 import type {Player,GameState} from "../lib/game/types";
 import {PlayerScreen,RoleCard} from "./GameApp";
-import {Poster,Sound} from "./Stage";
+import {MuteButton,Poster,Sound} from "./Stage";
 
 function human(name:string):Player {
   return {name,id:crypto.randomUUID(),alive:true,isBot:false,investigated:false,lastSeenAt:Date.now(),tokenHash:null,role:null};
@@ -50,7 +50,7 @@ export function LocalTable({onExit}:{onExit:()=>void}) {
     {error&&<p className="error">{error}</p>}
     <button className="primary" onClick={start}>Deal roles</button>
     <button className="ghost" onClick={leave}>Back</button></div></main>;
-  if(!actor)return <main className="shell"><button onClick={()=>update(runBots(state))}>Continue bot turns</button><button onClick={leave}>Leave</button></main>;
+  if(!actor)return <main className="shell"><MuteButton/><button onClick={()=>update(runBots(state))}>Continue bot turns</button><button onClick={leave}>Leave</button></main>;
   const view=viewFor(state,actor.id,"player");
   // A shared device has no per-player network presence.
   for(const player of view.players)player.connected=true;
@@ -58,11 +58,11 @@ export function LocalTable({onExit}:{onExit:()=>void}) {
     show(false);lock(true);err("");window.scrollTo(0,0);
   }
   if(!over && shared && locked)return <main className="shell home" key={actor.id}>
-    <Sound/><Poster/><div className="paper"><p className="eyebrow">Pass the device to</p><h2>{actor.name}</h2>
+    <Sound/><MuteButton/><Poster/><div className="paper"><p className="eyebrow">Pass the device to</p><h2>{actor.name}</h2>
     <p>Keep the screen hidden from everyone else.</p>
     <button className="primary" onClick={()=>lock(false)}>I’m {actor.name}</button>
     <button className="ghost" onClick={leave}>End game</button></div></main>;
-  if(reading)return <main className="shell home"><Sound/><Poster/>
+  if(reading)return <main className="shell home"><Sound/><MuteButton/><Poster/>
     <RoleCard view={view} peek={peek} setPeek={show}/>
     <button className="primary" onClick={()=>{setDeal(deal+1);advance()}}>Seal dossier</button></main>;
   return <PlayerScreen view={view} peek={peek} setPeek={show} busy={false} error={error} onLeave={leave} local
