@@ -278,7 +278,6 @@ export function GameApp({ offline = false }: { offline?: boolean } = {}) {
         onCode={setCode}
         onCreate={create}
         onJoin={() => join(false)}
-        onBoard={() => join(true)}
       />
     );
   }
@@ -311,11 +310,9 @@ function Home(props: {
   onCode: (value: string) => void;
   onCreate: () => void;
   onJoin: () => void;
-  onBoard: () => void;
 }) {
   const [mode, setMode] = useState("menu");
-  const join = mode === "Join room",
-    board = mode === "Table board";
+  const join = mode === "Join room";
   return (
     <main className="shell home">
       <Sound />
@@ -341,27 +338,20 @@ function Home(props: {
             <button className={props.offline ? "primary" : ""} onClick={props.local}>
               Play on one device
             </button>
-            {!props.offline && (
-              <button className="ghost" onClick={() => setMode("Table board")}>
-                Table board
-              </button>
-            )}
           </>
         ) : (
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              (board ? props.onBoard : join ? props.onJoin : props.onCreate)();
+              (join ? props.onJoin : props.onCreate)();
             }}
           >
             <h2>{mode}</h2>
-            {!board && (
-              <label>
-                Your name
-                <input required maxLength={18} value={props.name} placeholder="Name" onChange={(e) => props.onName(e.target.value)} />
-              </label>
-            )}
-            {(join || board) && (
+            <label>
+              Your name
+              <input required maxLength={18} value={props.name} placeholder="Name" onChange={(e) => props.onName(e.target.value)} />
+            </label>
+            {join && (
               <label>
                 Room code
                 <input
@@ -375,7 +365,7 @@ function Home(props: {
               </label>
             )}
             {props.error && <p className="error">{props.error}</p>}
-            <button className="primary" disabled={props.busy || (!board && !props.name.trim()) || ((board || join) && props.code.length !== 4)}>
+            <button className="primary" disabled={props.busy || !props.name.trim() || (join && props.code.length !== 4)}>
               {mode}
             </button>
             <button type="button" className="ghost" disabled={props.busy} onClick={() => setMode("menu")}>
