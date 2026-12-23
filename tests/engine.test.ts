@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  ackNight,
   ackPrivate,
   addBot,
   addHuman,
@@ -10,13 +11,16 @@ import {
   createLobby,
   eligiblePremiers,
   executePlayer,
+  finishNight,
   investigate,
   nominate,
   chairmanDiscard,
   proposeVeto,
   respondVeto,
   runBots,
+  setRevealMode,
   startGame,
+  startNarrator,
 } from "../src/lib/game/engine";
 import { ROLE_COUNTS, powersForCount } from "../src/lib/game/rules";
 import { viewFor } from "../src/lib/game/view";
@@ -116,6 +120,28 @@ describe("privacy", () => {
     const stalinist = state.players.find((p) => p.role === "stalinist")!;
     assert.equal(viewFor(state, stalin.id, "player").secret?.allies.length, 0);
     assert.ok((viewFor(state, stalinist.id, "player").secret?.allies.length ?? 0) >= 2);
+  });
+
+  it("hides teammate names unless Reveal on Screen is enabled", () => {
+    let state = setRevealMode(lobby(5), "p0", "narrator");
+    state = startGame(state, "p0", rngFrom(3));
+    assert.equal(state.phase, "night");
+    const stalinist = state.players.find((p) => p.role === "stalinist")!;
+    assert.equal(viewFor(state, stalinist.id, "player").secret?.allies.length, 0);
+    assert.equal(viewFor(state, stalinist.id, "player").revealMode, "narrator");
+  });
+});
+
+describe("night reveal", () => {
+  it("lets the host run the narrator and then begin round 1", () => {
+    let state = setRevealMode(lobby(5), "p0", "narrator");
+    state = startGame(state, "p0", rngFrom(4));
+    for (const player of state.players.filter((p) => !p.isBot)) state = ackNight(state, player.id);
+    state = startNarrator(state, "p0");
+    assert.ok(state.nightStartedAt);
+    state = finishNight(state, "p0", rngFrom(4));
+    assert.equal(state.phase, "nomination");
+    assert.ok(state.chairmanId);
   });
 });
 

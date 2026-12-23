@@ -155,5 +155,16 @@ details p{text-align:left;margin:10px 0;font-size:15px}
 @keyframes flyAway{to{opacity:0;transform:translateY(-120px) rotate(-8deg) scale(.92)}}
 @keyframes popDeal{from{opacity:0;transform:translateY(56px) scale(.86) rotate(8deg)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.reveal-settings{border:1px solid #49311f45;padding:10px;display:grid;gap:8px;text-align:left}
+.reveal-settings legend{font-family:"Courier New",monospace;font-size:12px;letter-spacing:.12em;text-transform:uppercase;padding:0 4px}
+.reveal-settings label{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:start;padding:8px;border:1px solid #0002;background:#0001;text-transform:none;letter-spacing:0;font-size:14px}
+.reveal-settings label.on{border-color:#b89158;background:#fff6}
+.reveal-settings input{width:auto;min-height:0;margin-top:3px}
+.reveal-settings small{display:block;font-weight:500;opacity:.8;margin-top:3px}
+.night-panel,.narrator{display:grid;gap:10px}
+.narrator-step{font-family:"Courier New",monospace;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.narrator-line{font-size:22px;text-align:center;padding:12px 4px}
+.narrator-speak{display:flex;gap:8px;align-items:center;text-transform:none;letter-spacing:0;font-size:14px}
+.narrator-speak input{width:auto;min-height:0}
 .home>.rolecard{margin-top:12px}
 @media(max-width:365px){.rolecard:not(.open) h2{font-size:20px}.rolecard:not(.open){padding-right:112px}.policy{font-size:11px}.seats{grid-template-columns:1fr}}

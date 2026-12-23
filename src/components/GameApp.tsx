@@ -6,7 +6,9 @@ import type { ClientView, Policy, Role, Vote } from "@/lib/game/types";
 import { Poster, Sound, sfxDeal, sfxEnact, sfxPaper, sfxRiffle, sfxVote, sfxWood, unlockAudio } from "./Stage";
 import { LocalTable } from "./LocalTable";
 import { LegislativeHand } from "./LegislativeHand";
+import { NightPhase } from "./NightPhase";
 import { Plaque } from "./Plaque";
+import { RevealSettings } from "./RevealSettings";
 import { TableHud, Tracks } from "./TableHud";
 
 const SESSION_KEY = "secretStalin.session";
@@ -525,7 +527,13 @@ export function RoleCard({ view, peek, setPeek }: { view: ClientView; peek: bool
               ))}
             </ul>
           ) : (
-            <p className="muted">{secret.role === "reformer" ? "You know only your own loyalty." : "Stalin does not know the other Fascists."}</p>
+            <p className="muted">
+              {secret.role === "reformer"
+                ? "You know only your own loyalty."
+                : view.revealMode === "screen"
+                  ? "Stalin does not know the other Fascists."
+                  : "Keep this secret. Teammates are found during the night, not on this card."}
+            </p>
           )}
         </>
       ) : (
@@ -595,6 +603,11 @@ export function PlayerScreen(props: {
           <h2>Lobby · {view.players.length}/10</h2>
           <p>Need 5 to 10 players. The host can add bots for a smaller table.</p>
           <SeatList view={view} />
+          <RevealSettings
+            mode={view.revealMode}
+            disabled={!view.you?.isHost || props.busy}
+            onChange={view.you?.isHost ? (mode) => props.onAct({ type: "set_reveal_mode", mode }) : undefined}
+          />
           {view.you?.isHost ? (
             <div className="row">
               <button disabled={props.busy || view.players.length >= 10} onClick={() => props.onAct({ type: "add_bot" })}>
@@ -618,6 +631,8 @@ export function PlayerScreen(props: {
             : null}
         </section>
       ) : null}
+
+      {view.phase === "night" ? <NightPhase view={view} busy={props.busy} onAct={props.onAct} /> : null}
 
       {view.phase === "voting" && view.you?.alive ? (
         <div className="row vote-row">
@@ -715,7 +730,7 @@ export function PlayerScreen(props: {
 
       {view.phase === "nomination" && view.canAct ? (
         <SeatList view={view} onPick={(id) => props.onAct({ type: "nominate", targetId: id })} pickLabel="Nominate" />
-      ) : view.phase !== "lobby" ? (
+      ) : view.phase !== "lobby" && view.phase !== "night" ? (
         <SeatList
           view={view}
           onPick={
@@ -747,6 +762,7 @@ function Board({ view, onLeave }: { view: ClientView; onLeave: () => void }) {
       <p className="prompt" key={view.phase} aria-live="polite">
         {view.prompt.replaceAll("Chairman", "President").replaceAll("Premier", "Chancellor")}
       </p>
+      {view.phase === "night" ? <NightPhase view={view} onAct={() => undefined} /> : null}
       <VoteReveal view={view} />
       <SeatList view={view} />
       <Feed view={view} />

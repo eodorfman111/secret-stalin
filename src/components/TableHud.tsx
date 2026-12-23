@@ -11,6 +11,7 @@ function powerShort(power: string) {
 
 function phaseLabel(view: ClientView) {
   if (view.phase === "lobby") return "Lobby";
+  if (view.phase === "night") return "Night";
   if (view.phase === "nomination") return "Nomination";
   if (view.phase === "voting") return "Vote";
   if (view.phase === "legislative_chairman") return "Draw policies";

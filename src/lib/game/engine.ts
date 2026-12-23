@@ -1,7 +1,7 @@
 const randomUUID = () => crypto.randomUUID();
 import { BOT_NAMES, ROLE_COUNTS, freshDeck, partyOf, powersForCount } from "./rules";
 import { cryptoRng, pick, shuffle, type Rng } from "./rng";
-import { GameError, type GameState, type Player, type Policy, type Role, type Vote } from "./types";
+import { GameError, type GameState, type Player, type Policy, type RevealMode, type Role, type Vote } from "./types";
 
 function clone(state: GameState): GameState {
   return structuredClone(state);
@@ -172,6 +172,9 @@ export function createLobby(code: string, host: Player): GameState {
     players: [host],
     spectators: [],
     startingCount: 0,
+    revealMode: "screen",
+    nightReady: {},
+    nightStartedAt: null,
     reformerPolicies: 0,
     stalinistPolicies: 0,
     electionTracker: 0,
@@ -299,9 +302,64 @@ export function startGame(state: GameState, actorId: string, rng: Rng = cryptoRn
   next.winner = null;
   next.winReason = null;
   dealRoles(next, rng);
+  next.revealMode = next.revealMode ?? "screen";
+  next.nightReady = {};
+  next.nightStartedAt = null;
   event(next, "Roles have been dealt. Hold to peek at your secret card.");
-  beginNextRound(next, rng);
+  if (next.revealMode === "screen") beginNextRound(next, rng);
+  else {
+    next.phase = "night";
+    next.chairmanId = null;
+    next.premierCandidateId = null;
+    event(next, next.revealMode === "narrator" ? "Check your role, then the Virtual Narrator will run the night." : "Check your role, then run the night in person.");
+  }
   return runBots(next, rng);
+}
+
+export function setRevealMode(state: GameState, actorId: string, mode: RevealMode): GameState {
+  const next = clone(state);
+  if (next.hostId !== actorId) throw new GameError("Only the host can change the reveal mode");
+  if (next.phase !== "lobby") throw new GameError("Reveal mode can only change in the lobby");
+  if (mode !== "narrator" && mode !== "in_person" && mode !== "screen") throw new GameError("Unknown reveal mode");
+  next.revealMode = mode;
+  return next;
+}
+
+function livingHumans(state: GameState) {
+  return state.players.filter((p) => p.alive && !p.isBot);
+}
+
+export function ackNight(state: GameState, actorId: string): GameState {
+  const next = clone(state);
+  if (next.phase !== "night") throw new GameError("It is not night");
+  const player = playerById(next, actorId);
+  if (!player.alive) throw new GameError("You are out of the game");
+  next.nightReady ??= {};
+  next.nightReady[actorId] = true;
+  return next;
+}
+
+export function startNarrator(state: GameState, actorId: string): GameState {
+  const next = clone(state);
+  if (next.phase !== "night") throw new GameError("It is not night");
+  if (next.hostId !== actorId) throw new GameError("Only the host can start the narrator");
+  if ((next.revealMode ?? "screen") !== "narrator") throw new GameError("This table is not using the Virtual Narrator");
+  next.nightReady ??= {};
+  if (livingHumans(next).some((p) => !next.nightReady[p.id])) throw new GameError("Wait until every player has checked their role");
+  next.nightStartedAt = Date.now();
+  event(next, "The Virtual Narrator is running the night.");
+  return next;
+}
+
+export function finishNight(state: GameState, actorId: string, rng: Rng = cryptoRng): GameState {
+  const next = clone(state);
+  if (next.phase !== "night") throw new GameError("It is not night");
+  if (next.hostId !== actorId) throw new GameError("Only the host can begin the first round");
+  next.nightReady ??= {};
+  if (livingHumans(next).some((p) => !next.nightReady[p.id])) throw new GameError("Wait until every player has checked their role");
+  event(next, "The table is awake. Round 1 begins.");
+  beginNextRound(next, rng);
+  return next;
 }
 
 export function playAgain(state: GameState, actorId: string): GameState {
@@ -310,6 +368,9 @@ export function playAgain(state: GameState, actorId: string): GameState {
   if (next.phase !== "game_over") throw new GameError("The current game is not over");
   next.phase = "lobby";
   next.startingCount = 0;
+  next.nightReady = {};
+  next.nightStartedAt = null;
+  next.revealMode = next.revealMode ?? "screen";
   next.reformerPolicies = 0;
   next.stalinistPolicies = 0;
   next.electionTracker = 0;
@@ -571,6 +632,11 @@ function choosePolicyIndex(hand: Policy[], role: Role, prefer: Policy): number {
 
 function botAct(state: GameState, rng: Rng): GameState | null {
   if (state.phase === "lobby" || state.phase === "game_over") return null;
+  if (state.phase === "night") {
+    const waiting = state.players.find((p) => p.isBot && p.alive && !state.nightReady[p.id]);
+    if (!waiting) return null;
+    return ackNight(state, waiting.id);
+  }
   if (state.phase === "voting") {
     const waiting = livingPlayers(state).find((p) => p.isBot && !state.votes[p.id]);
     if (!waiting) return null;

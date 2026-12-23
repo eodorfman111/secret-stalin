@@ -4,9 +4,11 @@ export type Policy = "reformer" | "stalinist";
 export type Vote = "da" | "nyet";
 export type Winner = "reformer" | "stalinist";
 export type Power = "investigate" | "special" | "peek" | "execution";
+export type RevealMode = "narrator" | "in_person" | "screen";
 
 export type Phase =
   | "lobby"
+  | "night"
   | "nomination"
   | "voting"
   | "legislative_chairman"
@@ -49,6 +51,9 @@ export type GameState = {
   players: Player[];
   spectators: Spectator[];
   startingCount: number;
+  revealMode: RevealMode;
+  nightReady: Record<string, boolean>;
+  nightStartedAt: number | null;
   reformerPolicies: number;
   stalinistPolicies: number;
   electionTracker: number;
@@ -102,6 +107,11 @@ export type ClientView = {
   } | null;
   players: ClientPlayer[];
   startingCount: number;
+  revealMode: RevealMode;
+  nightReady: boolean;
+  nightReadyCount: number;
+  nightNeeded: number;
+  nightStartedAt: number | null;
   reformerPolicies: number;
   stalinistPolicies: number;
   electionTracker: number;

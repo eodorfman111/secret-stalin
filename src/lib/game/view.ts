@@ -8,7 +8,12 @@ function connected(lastSeenAt: number, isBot: boolean) {
   return isBot || Date.now() - lastSeenAt < CONNECTED_MS;
 }
 
+function revealModeOf(state: GameState) {
+  return state.revealMode ?? "screen";
+}
+
 function alliesFor(state: GameState, player: Player): { id: string; name: string; role: Role }[] {
+  if (revealModeOf(state) !== "screen") return [];
   if (!player.role || player.role === "reformer") return [];
   const smallGame = state.startingCount <= 6;
   if (player.role === "stalin") {
@@ -27,6 +32,10 @@ function promptFor(state: GameState, viewerId: string | null, kind: "player" | "
   const president = state.players.find((p) => p.id === state.chairmanId);
   const chancellor = state.players.find((p) => p.id === state.premierCandidateId);
   if (state.phase === "lobby") return "Waiting in the lobby.";
+  if (state.phase === "night") {
+    if (revealModeOf(state) === "narrator") return "Check your role, then follow the Virtual Narrator.";
+    return "Check your role, then run the night in person.";
+  }
   if (state.phase === "game_over") return state.winReason ?? "The game is over.";
   if (kind === "board" || !viewerId) {
     if (state.phase === "nomination") return `${president?.name ?? "The Chairman"} is choosing a Premier.`;
@@ -79,6 +88,11 @@ function canAct(state: GameState, viewerId: string | null): boolean {
   if (!viewerId) return false;
   const you = state.players.find((p) => p.id === viewerId);
   if (!you?.alive && state.phase !== "lobby" && state.phase !== "game_over") return false;
+  if (state.phase === "night") {
+    const humansReady = state.players.filter((p) => p.alive && !p.isBot).every((p) => state.nightReady?.[p.id]);
+    if (!state.nightReady?.[viewerId]) return true;
+    return state.hostId === viewerId && humansReady;
+  }
   if (state.phase === "nomination") return state.chairmanId === viewerId;
   if (state.phase === "voting") return Boolean(you?.alive && !state.votes[viewerId]);
   if (state.phase === "legislative_chairman") return state.chairmanId === viewerId;
@@ -178,6 +192,11 @@ export function viewFor(state: GameState, viewerId: string | null, kind: "player
         : null,
     players,
     startingCount: state.startingCount,
+    revealMode: revealModeOf(state),
+    nightReady: Boolean(viewerId && state.nightReady?.[viewerId]),
+    nightReadyCount: state.players.filter((p) => p.alive && !p.isBot && state.nightReady?.[p.id]).length,
+    nightNeeded: state.players.filter((p) => p.alive && !p.isBot).length,
+    nightStartedAt: state.nightStartedAt ?? null,
     reformerPolicies: state.reformerPolicies,
     stalinistPolicies: state.stalinistPolicies,
     electionTracker: state.electionTracker,
